@@ -1,415 +1,174 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Sony liv — player (updated UI)</title>
-
-  <!-- Shaka player (as in your original) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.11/shaka-player.ui.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.11/controls.min.css" crossorigin="anonymous">
-
+  <meta charset="utf-8" />
+  <title>HLS Player with Aspect Selector</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- hls.js fallback -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
-    /* ================= BACKGROUND: light asmani + printed dots + subtle bubbles ================= */
-    :root{
-      --sky-1: #e6f7ff; /* very light sky */
-      --sky-2: #f8fbff; /* warm tint */
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    html,body{height:100%;width:100%}
-    body{
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-      color: #071427;
-      /* layered background: gradient (sky) + printed dots + soft white bubbles */
-      background:
-        radial-gradient(circle at 10% 20%, rgba(255,255,255,0.10) 0.4px, transparent 0.6px),
-        radial-gradient(circle at 30% 60%, rgba(255,255,255,0.06) 0.4px, transparent 0.6px),
-        radial-gradient(circle at 70% 40%, rgba(255,255,255,0.06) 0.4px, transparent 0.6px),
-        radial-gradient(circle at 90% 80%, rgba(255,255,255,0.05) 0.4px, transparent 0.6px),
-        radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.06) 40px, transparent 120px),
-        radial-gradient(ellipse at 80% 30%, rgba(255,255,255,0.05) 30px, transparent 140px),
-        linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 100%);
-      background-size: 40px 40px,40px 40px,40px 40px,40px 40px, 300px 120px, 240px 100px, auto;
-      background-attachment: fixed;
-      -webkit-font-smoothing:antialiased;
-      -moz-osx-font-smoothing:grayscale;
-      min-height:100vh;
-    }
-
-    /* page container */
-    .page{
-      max-width:1100px;
-      margin:18px auto;
-      padding:12px;
-      position:relative;
-      z-index:1;
-    }
-
-    h1.title{
-      font-size:22px;
-      color:#071427;
-      margin-bottom:12px;
-    }
-
-    /* ================= CONTROLS ROW: EXACTLY ABOVE PLAYER (left→right horizontal) ================ */
-    .controls-row{
-      display:flex;
-      align-items:center;
-      gap:10px;
-      justify-content:flex-start; /* left aligned */
-      margin-bottom:10px;
-      flex-wrap:wrap;
-    }
-
-    .controls-row label{font-weight:600;color:#071427;margin-right:6px}
-    .controls-row select,
-    .controls-row button{
-      padding:8px 12px;
-      border-radius:8px;
-      border:0;
-      background:#0b1220; /* dark pill like before */
-      color:#fff;
-      cursor:pointer;
-      font-weight:600;
-      box-shadow: 0 4px 10px rgba(11,18,32,0.12);
-    }
-    .controls-row button:hover,
-    .controls-row select:focus{transform:translateY(-1px)}
-
-    /* ================= PLAYER WRAPPER (aspect control via classes) ================= */
-    /* wrapper centers player and sets aspect ratio using padding-top trick */
-    .player-wrapper{
-      width:100%;
-      max-width:1000px;
-      margin:0 auto;
-      position:relative;
-      border-radius:12px;
-      overflow:hidden;
-      box-shadow: 0 12px 40px rgba(7,20,40,0.12);
-      background: #000;
-    }
-    /* default aspect 16:9 */
-    .player-wrapper.aspect-16-9{ padding-top:56.25%; height:0; }
-    .player-wrapper.aspect-4-3 { padding-top:75%; height:0; }
-    .player-wrapper.aspect-1-1 { padding-top:100%; height:0; }
-    .player-wrapper.aspect-fit  { padding-top:56.25%; height:auto } /* fit to width - same as 16:9 visually */
-    .player-wrapper.aspect-fill { padding-top:0; height:60vh; } /* fill-ish */
-
-    /* shaka container positioned absolute to fill wrapper */
-    .shaka-video-container{
-      position:absolute;
-      top:0;left:0;right:0;bottom:0;
-      width:100%;
-      height:100%;
-    }
-    /* target video styles; keep object-fit contain by default */
-    .shaka-video-container video{
-      width:100%;
-      height:100%;
-      object-fit:contain;
-      background:#000;
-    }
-
-    /* promo buttons 2x2 */
-    .promo-grid{
-      display:grid;
-      grid-template-columns:repeat(2,1fr);
-      gap:12px;
-      max-width:760px;
-      margin:14px auto;
-    }
-    .promo-grid a{
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      padding:12px 14px;
-      border-radius:10px;
-      background: linear-gradient(90deg,#ff2626,#ff6b4d);
-      color:#fff;
-      font-weight:800;
-      text-decoration:none;
-      box-shadow: 0 6px 18px rgba(255,50,50,0.12);
-      font-size:12px;
-    }
-
-    .promo-cta{
-      max-width:760px;
-      margin:14px auto;
-      display:block;
-      text-decoration:none;
-      padding:12px 16px;
-      border-radius:12px;
-      background: linear-gradient(90deg,#ff4d4d,#ff7a6a);
-      color:#fff;
-      font-weight:900;
-      text-align:center;
-    }
-
-    footer{ text-align:center;margin-top:18px;color:#071427;font-weight:700 }
-    @media (max-width:720px){
-      .controls-row{ justify-content:center }
-      .player-wrapper.aspect-fill { height:48vh; }
-    }
+    :root{--bg:#0f1115;--panel:#171923;--text:#e7eaf0;--muted:#aab0c0;--accent:#4f8cff;--radius:12px;--gap:12px;--player-max:960px;--cinema-max:1200px;}
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+    .app{min-height:100%;display:flex;flex-direction:column;align-items:center;padding:24px;}
+    .wrap{width:100%;max-width:var(--player-max);transition:max-width .25s ease;}
+    .wrap.cinema{max-width:var(--cinema-max);}
+    .toolbar{display:flex;flex-wrap:wrap;gap:var(--gap);align-items:center;justify-content:space-between;margin-bottom:var(--gap);}
+    .left,.right{display:flex;gap:var(--gap);align-items:center}
+    .panel{background:var(--panel);border-radius:var(--radius);padding:8px 10px;display:flex;gap:8px;align-items:center}
+    .label{color:var(--muted);font-size:12px}
+    select,button{appearance:none;border:1px solid #2a2f3a;background:#1a1f2c;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+    button:hover,select:hover{border-color:#3a4252}
+    .toggle.active{outline:2px solid var(--accent)}
+    .player-shell{position:relative;width:100%;background:#000;border-radius:var(--radius);overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+    .player-aspect{aspect-ratio:16/9;width:100%}
+    .stretch .player-aspect{aspect-ratio:auto}
+    .ar-16x9 .player-aspect{aspect-ratio:16/9}
+    .ar-4x3 .player-aspect{aspect-ratio:4/3}
+    .ar-21x9 .player-aspect{aspect-ratio:21/9}
+    video{display:block;width:100%;height:100%;background:#000}
+    .controls{margin-top:var(--gap);display:flex;gap:var(--gap);flex-wrap:wrap}
+    .join-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--gap);width:100%}
+    .join-btn{background:#202538;border:1px solid #2c3142;color:var(--text);border-radius:10px;padding:12px;text-align:center;cursor:pointer;transition:transform .08s ease,border-color .2s ease,background .2s ease;font-size:10px;text-transform:uppercase;letter-spacing:.4px}
+    .join-btn:hover{transform:translateY(-1px);border-color:#3b425a;background:#232a42}
+    .status{color:var(--muted);font-size:12px}
+    .player-shell:fullscreen,.player-shell:-webkit-full-screen{border-radius:0;width:100%;height:100%}
+    .cinema .player-shell{box-shadow:0 16px 40px rgba(0,0,0,.6)}
+    @media (max-width:600px){.wrap{max-width:100%}}
   </style>
 </head>
 <body>
-  <div class="page">
+  <div class="app">
+    <div id="wrap" class="wrap">
+      <div class="toolbar">
+        <div class="left panel">
+          <span class="label">Aspect</span>
+          <select id="aspectSelect" aria-label="Aspect ratio">
+            <option value="16x9" selected>16:9</option>
+            <option value="4x3">4:3</option>
+            <option value="21x9">21:9</option>
+            <option value="stretch">Stretch</option>
+          </select>
+        </div>
+        <div class="right panel">
+          <button id="cinemaBtn" class="toggle" title="Cinema mode">Cinema</button>
+          <button id="fsBtn" title="Fullscreen">Fullscreen</button>
+        </div>
+      </div>
 
-    <!-- Title -->
-    <h1 class="title">Live Stream</h1>
+      <div id="playerShell" class="player-shell ar-16x9">
+        <div class="player-aspect">
+          <video id="video" controls playsinline></video>
+        </div>
+      </div>
 
-    <!-- ASPECT CONTROLS (left→right horizontal, just above player) -->
-    <div class="controls-row" aria-label="Player controls">
-      <label for="aspectSelect">Aspect:</label>
-      <select id="aspectSelect" aria-label="Aspect ratio selector">
-        <option value="aspect-16-9" selected>16:9 (Default)</option>
-        <option value="aspect-4-3">4:3</option>
-        <option value="aspect-1-1">1:1</option>
-        <option value="aspect-fit">Fit to Width</option>
-        <option value="aspect-fill">Fill to Screen</option>
-      </select>
+      <div class="controls">
+        <div class="panel status" id="status">Ready</div>
+      </div>
 
-      <button id="cinemaBtn">Cinema</button>
-      <button id="fsBtn">Fullscreen</button>
-      <button id="vrBtn">VR</button>
-    </div>
-
-    <!-- PLAYER WRAPPER -->
-    <div id="playerWrapper" class="player-wrapper aspect-16-9">
-      <!-- shaka player container (unchanged) -->
-      <div class="shaka-video-container" data-shaka-player>
-        <video autoplay playsinline preload="metadata"
-          poster="https://i.ibb.co/PGkCs5vz/ab188872-6178-43c2-a831-22a3de37390b.png"></video>
+      <div class="controls">
+        <div class="join-grid">
+          <!-- Server 1 (pehla player) -->
+          <button class="join-btn" data-src="https://livecfdai-par-mp.slivcdn.com:443/out/v1/87328391091c42ddb72015a2d95c6958/std_lrl-800300010_8.m3u8?hdntl=exp=1758765503~acl=*~hmac=84c5c67c0723d070443e30c56529f8d33d4a5d9f00b95a2026baac7ba113b273&originpath=/linear/hls/pb/event/yk9L2U37Sgilimx_SKGHhw/stream/63291081-60fa-4056-a517-f1c2c6fccf03:SIN/variant/f212f24f5f5a280d3fe2e9d0520adc87/bandwidth/776129.m3u8">Server 1</button>
+          <!-- Server 2 -->
+          <button class="join-btn" data-src="https://livecfdai-par-mp.slivcdn.com:443/out/v1/87328391091c42ddb72015a2d95c6958/std_lrl-800300010_11.m3u8?hdntl=exp=1758765502~acl=*~hmac=29d787286ffc81d07304558004cb49a37ba9118fd31df33685d4ef389372fac9&originpath=/linear/hls/pb/event/yk9L2U37Sgilimx_SKGHhw/stream/c6010f61-5f37-42f4-871f-c6012cf692e6:TPE2/variant/55d197292ea516bf17f0bcc686b54813/bandwidth/4055040.m3u8">Server 2</button>
+          <!-- Do aur demo buttons same rehte -->
+          <button class="join-btn" data-src="https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8">Join Now C</button>
+          <button class="join-btn" data-src="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Join Now D</button>
+        </div>
       </div>
     </div>
-
-    <!-- (BLUE CIRCLE INPUT REMOVED)  --->
-
-    <!-- 2x2 promotional links -->
-    <div class="promo-grid" aria-hidden="false">
-      <a href="https://t.me/+-c580a3MZ05mNGFl" target="_blank" rel="noopener">JOIN CHANNEL 1</a>
-      <a href="https://t.me/+-c580a3MZ05mNGFl" target="_blank" rel="noopener">JOIN CHANNEL 2</a>
-      <a href="https://t.me/+-c580a3MZ05mNGFl" target="_blank" rel="noopener">JOIN CHANNEL 3</a>
-      <a href="https://t.me/+-c580a3MZ05mNGFl" target="_blank" rel="noopener">JOIN CHANNEL 4</a>
-    </div>
-
-    <!-- promo CTA -->
-    <a class="promo-cta" href="https://t.me/+-c580a3MZ05mNGFl" target="_blank" rel="noopener">Become Premium — Join Now</a>
-
-    <footer>सभी लोग हमारे प्रीमियम सदस्य बनने के लिए JOIN करें</footer>
   </div>
 
-  <!-- ========== ORIGINAL SHAKA PLAYER SCRIPT (kept intact) ========== -->
   <script>
-    document.addEventListener('DOMContentLoaded', async () => {
-      shaka.polyfill.installAll();
+    const wrap = document.getElementById('wrap');
+    const playerShell = document.getElementById('playerShell');
+    const video = document.getElementById('video');
+    const aspectSelect = document.getElementById('aspectSelect');
+    const cinemaBtn = document.getElementById('cinemaBtn');
+    const fsBtn = document.getElementById('fsBtn');
+    const statusBox = document.getElementById('status');
+    const joinButtons = Array.from(document.querySelectorAll('.join-btn'));
+    let hls = null;
 
-      if (!shaka.Player.isBrowserSupported()) {
-        console.error('Browser not supported');
+    function setStatus(msg){ statusBox.textContent = msg; }
+
+    function applyAspect(value){
+      playerShell.classList.remove('ar-16x9','ar-4x3','ar-21x9','stretch');
+      if (value==='4x3') playerShell.classList.add('ar-4x3');
+      else if (value==='21x9') playerShell.classList.add('ar-21x9');
+      else if (value==='stretch') playerShell.classList.add('stretch');
+      else playerShell.classList.add('ar-16x9');
+    }
+    aspectSelect.addEventListener('change', e=> applyAspect(e.target.value));
+
+    cinemaBtn.addEventListener('click', ()=>{
+      wrap.classList.toggle('cinema');
+      cinemaBtn.classList.toggle('active');
+    });
+
+    fsBtn.addEventListener('click', async ()=>{
+      const el = playerShell;
+      try{
+        if (!document.fullscreenElement){
+          await (el.requestFullscreen?.() || el.webkitRequestFullscreen?.());
+        } else {
+          await (document.exitFullscreen?.() || document.webkitExitFullscreen?.());
+        }
+      }catch(err){ console.error(err); }
+    });
+
+    function cleanupHls(){
+      if (hls){ hls.destroy(); hls = null; }
+      video.removeAttribute('src');
+      video.load();
+    }
+
+    function loadStream(url){
+      cleanupHls();
+
+      // Native HLS first
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url;
+        video.play().catch(()=>{});
+        setStatus('Loaded via native HLS');
         return;
       }
 
-      const video = document.querySelector('.shaka-video-container video');
-      const player = new shaka.Player();
-      await player.attach(video);
-
-      const container = document.querySelector('.shaka-video-container');
-      const ui = new shaka.ui.Overlay(player, container, video);
-
-      ui.configure({
-        controlPanelElements: [
-          'play_pause', 'time_and_duration', 'mute', 'volume',
-          'spacer', 'language', 'captions', 'picture_in_picture',
-          'quality', 'fullscreen'
-        ],
-        volumeBarColors: {
-          base: 'rgba(255, 192, 203, 0.3)',
-          level: 'rgb(255, 105, 180)'
-        },
-        seekBarColors: {
-          base: 'rgba(255, 255, 0, 0.3)',
-          buffered: 'rgba(255, 255, 0, 0.6)',
-          played: 'rgb(255, 255, 0)'
-        }
-      });
-
-      // ====== DRM / cookie / stream configuration (UNCHANGED from your original) ======
-      let drmConfig = {
-        clearKeys: {
-          "31b13c6f241055aaa965263f3115e684": "61f0cbc9599925a7be93d45e30b8ebe9"
-        }
-      };
-
-      let cookieHeader = "__hdnea__=st=1758392406~exp=1758478806~acl=/*~hmac=48d94f13ec574d6d9798365f006cd430ccd5ca3d776bde0a3335f979bf794bc5";
-
-      let streamUrl = "https://jiotvbpkmob.cdn.jio.com/bpk-tv/Asia_Cup_Hindi_MOB/WDVLive/index.mpd?__hdnea__=st=1758392406~exp=1758478806~acl=/*~hmac=48d94f13ec574d6d9798365f006cd430ccd5ca3d776bde0a3335f979bf794bc5";
-
-      player.configure({
-        drm: drmConfig,
-        streaming: {
-          lowLatencyMode: true,
-          bufferingGoal: 15,
-          rebufferingGoal: 2,
-          bufferBehind: 15,
-          retryParameters: {
-            timeout: 10000,
-            maxAttempts: 5,
-            baseDelay: 300,
-            backoffFactor: 1.2
-          },
-          segmentRequestTimeout: 8000,
-          segmentPrefetchLimit: 2,
-          useNativeHlsOnSafari: true
-        },
-        manifest: {
-          retryParameters: {
-            timeout: 8000,
-            maxAttempts: 3
-          }
-        }
-      });
-
-      player.getNetworkingEngine().registerRequestFilter((type, request) => {
-        request.headers['Referer'] = 'https://www.jiotv.com/';
-        request.headers['User-Agent'] = "plaYtv/7.1.5 (Linux;Android 13) ExoPlayerLib/2.11.6";
-        request.headers['Cookie'] = cookieHeader;
-
-        if (
-          (type === shaka.net.NetworkingEngine.RequestType.MANIFEST ||
-            type === shaka.net.NetworkingEngine.RequestType.SEGMENT) &&
-          request.uris[0] && !request.uris[0].includes('__hdnea=')
-        ) {
-          const separator = request.uris[0].includes('?') ? '&' : '?';
-          request.uris[0] += separator + cookieHeader;
-        }
-      });
-
-      const enableAutoplay = () => {
-        video.setAttribute('autoplay', '');
-        video.setAttribute('playsinline', '');
-        video.autoplay = true;
-      };
-
-      const attemptAutoplay = async () => {
-        try {
-          video.muted = false;
-          await video.play();
-          console.log('Unmuted autoplay successful');
-          return true;
-        } catch (error) {
-          console.log('Unmuted autoplay failed:', error.message);
-          try {
-            video.muted = true;
-            await video.play();
-            console.log('Muted autoplay successful');
-            return true;
-          } catch (mutedError) {
-            console.log('Muted autoplay failed:', mutedError.message);
-            return false;
-          }
-        }
-      };
-
-      player.addEventListener('error', (event) => {
-        console.error('Shaka Player Error:', event.detail);
-      });
-
-      video.addEventListener('play', () => {
-        if (window.self === window.top && !document.fullscreenElement && window.innerWidth <= 768) {
-          container.requestFullscreen().catch(() => {
-            console.log('Fullscreen request failed');
-          });
-        }
-      }, { once: true });
-
-      video.addEventListener('loadedmetadata', () => {
-        video.volume = 0.8;
-      });
-
-      let hasUserInteracted = false;
-      const enableSoundOnInteraction = () => {
-        if (!hasUserInteracted && video.muted) {
-          video.muted = false;
-          hasUserInteracted = true;
-          console.log('Sound enabled after user interaction');
-        }
-      };
-      ['click', 'touchstart', 'keydown'].forEach(event => {
-        document.addEventListener(event, enableSoundOnInteraction, { once: true });
-      });
-
-      try {
-        enableAutoplay();
-        await player.load(streamUrl);
-        if (video.readyState >= 3) {
-          await attemptAutoplay();
-        } else {
-          video.addEventListener('canplay', attemptAutoplay, { once: true });
-          setTimeout(async () => {
-            if (video.paused) {
-              await attemptAutoplay();
-            }
-          }, 2000);
-        }
-      } catch (error) {
-        console.error('Load error:', error);
+      // hls.js fallback
+      if (window.Hls && Hls.isSupported()){
+        hls = new Hls({ lowLatencyMode:true });
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MEDIA_ATTACHED, ()=>{
+          hls.loadSource(url);
+          setStatus('Loading via hls.js…');
+        });
+        hls.on(Hls.Events.MANIFEST_PARSED, ()=>{
+          video.play().catch(()=>{});
+          setStatus('Playing via hls.js');
+        });
+        hls.on(Hls.Events.ERROR, (evt, data)=>{
+          console.warn('HLS error', data);
+          setStatus('Error: '+(data?.details || 'unknown'));
+        });
+        return;
       }
 
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && video.paused) {
-          attemptAutoplay();
-        }
-      });
+      setStatus('HLS unsupported. Use Safari or ensure hls.js is loaded.');
+    }
 
-      // ========== End of original shaka logic (untouched) ==========
+    joinButtons.forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const url = btn.getAttribute('data-src');
+        if (!url || !url.endsWith('.m3u8')){
+          setStatus('Invalid or non-HLS URL');
+          return;
+        }
+        loadStream(url);
+      });
     });
+
+    applyAspect('16x9');
+    setStatus('Ready. Server 1/2 par click karein.');
   </script>
-
-  <!-- ========== ADDED: small UI script to handle aspect & controls (does NOT touch shaka config) ========== -->
-  <script>
-    // aspect control: change wrapper class so player container resizes accordingly
-    (function(){
-      const playerWrapper = document.getElementById('playerWrapper');
-      const aspectSelect = document.getElementById('aspectSelect');
-      const cinemaBtn = document.getElementById('cinemaBtn');
-      const fsBtn = document.getElementById('fsBtn');
-      const vrBtn = document.getElementById('vrBtn');
-
-      aspectSelect.addEventListener('change', ()=>{
-        const cls = aspectSelect.value; // e.g. aspect-16-9
-        // remove previous aspect-* classes
-        playerWrapper.classList.remove('aspect-16-9','aspect-4-3','aspect-1-1','aspect-fit','aspect-fill');
-        playerWrapper.classList.add(cls);
-      });
-
-      cinemaBtn.addEventListener('click', ()=>{
-        document.body.classList.toggle('cinema-mode');
-        // cinema-mode will not change background; only darken page visually
-        if(document.body.classList.contains('cinema-mode')){
-          document.body.style.background = 'linear-gradient(180deg, rgba(6,24,36,0.95), rgba(15,25,30,0.95))';
-        } else {
-          // restore original layered background (repaint by removing inline style)
-          document.body.style.background = '';
-        }
-      });
-
-      fsBtn.addEventListener('click', ()=>{
-        // request fullscreen on wrapper
-        const el = document.getElementById('playerWrapper');
-        if (el.requestFullscreen) el.requestFullscreen().catch(()=>{});
-        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      });
-
-      vrBtn.addEventListener('click', ()=>{
-        alert('VR mode: browser WebXR support required. This button only checks availability.');
-        // we purposely do not implement WebXR rendering here (out of scope)
-      });
-
-      // ensure background persists when toggling settings (we keep background via CSS default)
-      // nothing to do further here.
-
-    })();
-  </script>
-
 </body>
   </html>
